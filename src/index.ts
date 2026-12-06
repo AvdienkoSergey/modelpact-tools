@@ -39,4 +39,11 @@ export {
 } from "./shared/prose.js";
 export { argumentsSchema } from "./shared/schema.js";
 export { stableSelector } from "./shared/selector.js";
+export {
+  addressOf,
+  isHandle,
+  makeHandles,
+  MAX_HANDLES,
+  type Handles,
+} from "./shared/handles.js";
 export { findAll, findTarget } from "./shared/target.js";

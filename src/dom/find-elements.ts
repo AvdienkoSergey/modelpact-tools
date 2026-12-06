@@ -3,9 +3,10 @@
  * model can select on next turn.
  *
  * `pageText` tells the model a button says "Continue"; this tells it what to
- * write to reach that button. Matches without a stable selector are still
- * listed — knowing a thing exists and cannot be addressed is worth more than a
- * path that will drift ([shared/selector.ts](../shared/selector.ts)).
+ * write to reach that button. A match with a stable selector is given that; a
+ * match without one is given a handle, `@3`, which follows the element through
+ * a re-render rather than drifting to its neighbour
+ * ([shared/handles.ts](../shared/handles.ts)).
  */
 import { readEntry, type ToolEntry } from "../kit.js";
 import {
@@ -18,9 +19,14 @@ import {
 } from "../shared/prose.js";
 import { resolveRoot } from "../shared/root.js";
 import { argumentsSchema } from "../shared/schema.js";
-import { stableSelector } from "../shared/selector.js";
+import { addressOf, type Handles } from "../shared/handles.js";
 import { findAll } from "../shared/target.js";
-import { charBudget, itemBudget, type DomKitConfig } from "./config.js";
+import {
+  charBudget,
+  itemBudget,
+  withHandles,
+  type DomKitConfig,
+} from "./config.js";
 
 const MAX_TEXT_CHARS = 60;
 const MAX_VALUE_CHARS = 40;
@@ -37,7 +43,7 @@ const FLAGS = ["disabled", "required", "hidden"];
 const ARGUMENTS = argumentsSchema({
   type: "object",
   properties: {
-    selector: { type: "string", description: "A CSS selector to match." },
+    selector: { type: "string", description: "A CSS selector or @handle." },
     limit: { type: "integer", description: "How many matches to list." },
   },
   required: ["selector"],
@@ -47,6 +53,7 @@ const ARGUMENTS = argumentsSchema({
 export interface Match {
   readonly tag: string;
   readonly text: string;
+  /** A stable selector or a handle; `null` only where no registry was given. */
   readonly selector: string | null;
   readonly details: readonly string[];
 }
@@ -74,7 +81,11 @@ export const formatMatches = (
   return cutToFit([head, ...lines].join("\n"), maxChars);
 };
 
-const readMatch = (root: Document | Element, element: Element): Match => {
+export const readMatch = (
+  root: Document | Element,
+  element: Element,
+  handles: Handles,
+): Match => {
   const details: string[] = [];
   for (const attribute of REPORTED) {
     const value = element.getAttribute(attribute);
@@ -86,7 +97,7 @@ const readMatch = (root: Document | Element, element: Element): Match => {
   return {
     tag: element.tagName.toLowerCase(),
     text: shorten(tidyWhitespace(element.textContent), MAX_TEXT_CHARS),
-    selector: stableSelector(root, element),
+    selector: addressOf(root, element, handles),
     details,
   };
 };
@@ -103,8 +114,9 @@ const resolveLimit = (limit: unknown, ceiling: number): number | string => {
   return Math.min(Math.floor(limit), ceiling);
 };
 
-export const makeFindElementsTool = (config: DomKitConfig = {}): ToolEntry =>
-  readEntry({
+export const makeFindElementsTool = (options: DomKitConfig = {}): ToolEntry => {
+  const config = withHandles(options);
+  return readEntry({
     name: "findElements",
     description:
       "List the elements matching a CSS selector: tag, text, attributes and a selector for each.",
@@ -115,7 +127,7 @@ export const makeFindElementsTool = (config: DomKitConfig = {}): ToolEntry =>
 
       const selector = input.selector;
       if (typeof selector !== "string") return notAString("selector");
-      const found = findAll(root, selector);
+      const found = findAll(root, selector, config.handles);
       if (typeof found === "string") return found;
       if (found.length === 0) return noMatch(selector);
 
@@ -124,9 +136,12 @@ export const makeFindElementsTool = (config: DomKitConfig = {}): ToolEntry =>
 
       return formatMatches(
         selector,
-        found.slice(0, limit).map((element) => readMatch(root, element)),
+        found
+          .slice(0, limit)
+          .map((element) => readMatch(root, element, config.handles)),
         found.length,
         charBudget(config),
       );
     },
   });
+};

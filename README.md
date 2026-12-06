@@ -69,17 +69,59 @@ it.
 | `pageOutline`  | title, address and the heading tree, with a selector for each heading           |
 | `findElements` | the elements matching a selector: tag, text, attributes and a selector for each |
 | `readTable`    | a table as rows of cells, because page text runs one together                   |
+| `waitFor`      | when an element or text shows or goes, or that it did not before the timeout    |
 
 `pageOutline` then `findElements` is the loop the kit is built for: orient for a
-few hundred tokens, then address one thing by name.
+few hundred tokens, then address one thing by name. `waitFor` is not in
+`INSPECT`, which is the page as it stands; add it by name when the page moves
+under the model — `selectTools([kit], { only: [...INSPECT, "waitFor"] })`.
+
+## Handles
+
+A listing answers with a stable selector where there is one — a test id, an
+authored id, a `name` — and with a handle where there is not:
+
+```
+3 matches for "button":
+1. button "Continue to payment" [#pay] type=submit
+2. button "Cancel order" [button[name="cancel"]]
+3. button "Save for later" [@1]
+```
+
+Every tool that takes a `selector` takes `@1` in its place. A handle is never
+valid CSS, so the two cannot be confused.
+
+It survives a re-render. The handle keeps the node weakly for the cheap case,
+and a fingerprint — tag, identifying attributes, text, and the nearest ancestor
+with a stable selector — for when the framework has replaced the node. The
+fingerprint must match exactly one element. Two lookalikes, or a row that was
+deleted rather than redrawn, come back as a sentence telling the model to find
+the element again: pointing at the _wrong_ element is the failure handles exist
+to avoid, so position is never used to break a tie.
+
+Handles live in one registry per `makeReadKit` or `makeDomKits` call, bounded to
+the most recent 256. Kits built separately do not share one.
+
+## Waiting
+
+`waitFor` takes a selector or handle, a text, or both, and waits for it to be
+`visible` (the default) or `hidden` — which includes gone. It answers as soon as
+that is true, or when `timeoutMs` runs out, with what it saw:
+
+```
+"#done" is visible after 412 ms: p "Order placed" [#done]
+waited 5000 ms and "#done" is still not visible (1 on the page, none visible)
+```
+
+`maxWaitMs` in the kit's config is the ceiling the model cannot raise (10 s by
+default). The turn's abort signal ends the wait at once.
 
 Every mistake in the arguments comes back as a sentence — a selector that
 matches nothing, one that is not a selector, a number where a string was
 wanted. A throw from `execute` fails the whole turn; a sentence is something
 the model can act on next call.
 
-Coming, in this order: handles that survive a re-render and `waitFor`;
-`elementInfo`; the write kit (`formFields`, `fillField`, `submitForm`) behind a
+Coming, in this order: `elementInfo`; the write kit (`formFields`, `fillField`, `submitForm`) behind a
 required guard; the recorders and `consoleLog`, `networkLog`, `lastErrors`;
 then `readArticle`, `structuredData`, `clickElement`, `setText`.
 
@@ -100,9 +142,11 @@ describeToolContract("myTool", () => readEntry(makeMyTool()));
 It asserts that the argument shape survives `jsonSchema` and closes itself to
 extra properties, that every argument is described, that the name is a short
 camelCase identifier, that a tool changing the page says so in both its name
-and its description, that it costs at most 100 estimated tokens, and that no
+and its description, that it costs at most 100 estimated tokens, that no
 argument — a wrong type, a null, `__proto__`, ten thousand characters — makes
-it throw rather than answer.
+it throw rather than answer, and that it stops soon after its abort signal
+fires. Every fuzzed call is aborted after 200 ms, so a tool that waits keeps the
+suite fast by honouring its signal, and fails it by ignoring one.
 
 Run it under `environment: "node"` and it also says the tool does not reach for
 a `document` that is not there. That is not a separate assertion: reaching for
@@ -110,7 +154,7 @@ one throws, and throwing is what the suite forbids.
 
 The suite is run against a tool built by `makeMockTool`, modelpact's own
 fixture, which knows nothing about this package. That is what makes it a test
-of the contract rather than of the four files next to it.
+of the contract rather than of the tools next to it.
 
 ## See it before you install it
 
@@ -126,7 +170,7 @@ npm run dev --workspace demo
 The picker's default is `stub` — `makeOllamaProvider` over a `fetch` that
 answers canned NDJSON — so a real tool round runs with no daemon, no weights
 and no network. That is also what makes the Playwright suite deterministic:
-fifteen specs covering the whole loop, and the exact prose a model reads back
+seventeen specs covering the whole loop, and the exact prose a model reads back
 from every mistake in the arguments.
 
 ```sh

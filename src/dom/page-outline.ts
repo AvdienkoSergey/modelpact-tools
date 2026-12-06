@@ -11,9 +11,14 @@ import { readEntry, type ToolEntry } from "../kit.js";
 import { cutToFit, NO_PAGE, shorten, tidyWhitespace } from "../shared/prose.js";
 import { ownerDocument, resolveRoot } from "../shared/root.js";
 import { argumentsSchema } from "../shared/schema.js";
-import { stableSelector } from "../shared/selector.js";
+import { addressOf, type Handles } from "../shared/handles.js";
 import { findTarget } from "../shared/target.js";
-import { charBudget, itemBudget, type DomKitConfig } from "./config.js";
+import {
+  charBudget,
+  itemBudget,
+  withHandles,
+  type DomKitConfig,
+} from "./config.js";
 
 const MAX_HEADING_CHARS = 80;
 const INDENT = "  ";
@@ -23,7 +28,7 @@ const ARGUMENTS = argumentsSchema({
   properties: {
     selector: {
       type: "string",
-      description: "A CSS selector to outline. Omit it for the whole page.",
+      description: "A CSS selector or @handle. Omit for the whole page.",
     },
   },
   additionalProperties: false,
@@ -79,6 +84,7 @@ const readOutline = (
   root: Document | Element,
   target: Document | Element,
   maxItems: number,
+  handles: Handles,
 ): Outline => {
   const page = ownerDocument(target);
   const found = [...target.querySelectorAll("h1,h2,h3,h4,h5,h6")];
@@ -90,13 +96,14 @@ const readOutline = (
     headings: found.slice(0, maxItems).map((element) => ({
       level: Number(element.tagName.charAt(1)),
       text: shorten(tidyWhitespace(element.textContent), MAX_HEADING_CHARS),
-      selector: stableSelector(root, element),
+      selector: addressOf(root, element, handles),
     })),
   };
 };
 
-export const makePageOutlineTool = (config: DomKitConfig = {}): ToolEntry =>
-  readEntry({
+export const makePageOutlineTool = (options: DomKitConfig = {}): ToolEntry => {
+  const config = withHandles(options);
+  return readEntry({
     name: "pageOutline",
     description:
       "Read the page title, address and heading tree, with a selector for each heading.",
@@ -104,11 +111,12 @@ export const makePageOutlineTool = (config: DomKitConfig = {}): ToolEntry =>
     execute: (input) => {
       const root = resolveRoot(config);
       if (root === null) return NO_PAGE;
-      const target = findTarget(root, input.selector);
+      const target = findTarget(root, input.selector, config.handles);
       if (typeof target === "string") return target;
       return formatOutline(
-        readOutline(root, target, itemBudget(config)),
+        readOutline(root, target, itemBudget(config), config.handles),
         charBudget(config),
       );
     },
   });
+};

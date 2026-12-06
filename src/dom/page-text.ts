@@ -13,14 +13,14 @@ import { cutToFit, NO_PAGE, tidyWhitespace } from "../shared/prose.js";
 import { asDocument, resolveRoot } from "../shared/root.js";
 import { argumentsSchema } from "../shared/schema.js";
 import { findTarget } from "../shared/target.js";
-import { charBudget, type DomKitConfig } from "./config.js";
+import { charBudget, withHandles, type DomKitConfig } from "./config.js";
 
 const ARGUMENTS = argumentsSchema({
   type: "object",
   properties: {
     selector: {
       type: "string",
-      description: "A CSS selector to read. Omit it for the whole page.",
+      description: "A CSS selector or @handle. Omit for the whole page.",
     },
   },
   additionalProperties: false,
@@ -42,8 +42,9 @@ export const readVisibleText = (node: Document | Element): string => {
   return typeof fields.textContent === "string" ? fields.textContent : "";
 };
 
-export const makePageTextTool = (config: DomKitConfig = {}): ToolEntry =>
-  readEntry({
+export const makePageTextTool = (options: DomKitConfig = {}): ToolEntry => {
+  const config = withHandles(options);
+  return readEntry({
     name: "pageText",
     description:
       "Read the visible text of the page, or of the element matching a CSS selector. Long text is cut.",
@@ -51,10 +52,11 @@ export const makePageTextTool = (config: DomKitConfig = {}): ToolEntry =>
     execute: (input) => {
       const root = resolveRoot(config);
       if (root === null) return NO_PAGE;
-      const target = findTarget(root, input.selector);
+      const target = findTarget(root, input.selector, config.handles);
       if (typeof target === "string") return target;
       const text = tidyWhitespace(readVisibleText(target));
       if (text === "") return "the page has no visible text";
       return cutToFit(text, charBudget(config));
     },
   });
+};
