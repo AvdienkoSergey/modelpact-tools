@@ -12,6 +12,11 @@
  * assertion — a tool reaching for a `document` that is not there throws, and
  * throwing is what the fuzz forbids. See [dom/pageless.test.ts](../dom/pageless.test.ts).
  *
+ * A tool that waits is held to its signal: every fuzzed call is aborted after
+ * a moment, and an answer that does not arrive soon after is a failure. That
+ * is what keeps a waiting tool's fuzz fast, and it is the contract besides —
+ * modelpact hands `execute` the turn's signal so a cancelled turn ends.
+ *
  * Nor one that a tool honours its `maxChars`: the budget is config the suite
  * cannot see, and every answer here is formatted by a pure function taking it
  * as an argument, so that belongs in the tool's own test where both are in
@@ -28,6 +33,12 @@ const MAX_TOOL_TOKENS = 100;
 
 /** Six per cent of Gemini Nano's 9 216, preamble included. */
 const MAX_REQUEST_TOKENS = 600;
+
+/** How long a fuzzed call may run before its signal is aborted. */
+const FUZZ_PATIENCE_MS = 200;
+
+/** How long after the abort the answer may take to arrive. */
+const ABORT_GRACE_MS = 500;
 
 const MAX_NAME_CHARS = 24;
 const MAX_DESCRIPTION_CHARS = 200;
@@ -77,20 +88,48 @@ const hostileInputs = (tool: Tool): readonly Record<string, unknown>[] => {
   return inputs;
 };
 
+const NOT_STOPPED = Symbol("not stopped");
+
+/**
+ * The tool's answer, given `abortAfter` ms before its signal is aborted and
+ * `ABORT_GRACE_MS` more to stop. A throw is reported with the input that
+ * caused it; so is a tool still running when the grace is up.
+ */
 const answer = async (
   tool: Tool,
   input: Record<string, unknown>,
-  signal: AbortSignal,
+  abortAfter: number,
 ): Promise<string> => {
+  const shown = JSON.stringify(input).slice(0, 120);
+  const controller = new AbortController();
+  if (abortAfter <= 0) controller.abort();
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const later = (ms: number, then: () => void): void => {
+    timers.push(setTimeout(then, ms));
+  };
+  if (abortAfter > 0) later(abortAfter, () => controller.abort());
+  const giveUp = new Promise<typeof NOT_STOPPED>((resolve) => {
+    later(Math.max(abortAfter, 0) + ABORT_GRACE_MS, () => resolve(NOT_STOPPED));
+  });
+
   try {
-    return await tool.execute(input, signal);
+    const said = await Promise.race([
+      Promise.resolve(tool.execute(input, controller.signal)),
+      giveUp,
+    ]);
+    if (said === NOT_STOPPED)
+      throw new Error(
+        `still running ${ABORT_GRACE_MS} ms after its signal aborted, on ${shown}`,
+      );
+    return said;
   } catch (error) {
-    const shown = JSON.stringify(input).slice(0, 120);
+    if (error instanceof Error && error.message.startsWith("still running"))
+      throw error;
     throw new Error(`threw on ${shown}`, { cause: error });
+  } finally {
+    for (const timer of timers) clearTimeout(timer);
   }
 };
-
-const openSignal = (): AbortSignal => new AbortController().signal;
 
 export const describeToolContract = (
   name: string,
@@ -155,7 +194,7 @@ export const describeToolContract = (
     test("no argument makes it throw, and every answer is a sentence", async () => {
       const { tool } = makeEntry();
       for (const input of hostileInputs(tool)) {
-        const said = await answer(tool, input, openSignal());
+        const said = await answer(tool, input, FUZZ_PATIENCE_MS);
         const shown = JSON.stringify(input).slice(0, 120);
         expect(said, shown).toBeTypeOf("string");
         expect(said.length, shown).toBeGreaterThan(0);
@@ -165,13 +204,13 @@ export const describeToolContract = (
 
     /**
      * Vacuous for a synchronous tool, which cannot be interrupted and does not
-     * pretend to be. It stops being vacuous at `waitFor`.
+     * pretend to be. Not for `waitFor`, which must not start a wait for a turn
+     * that is already over.
      */
     test("an aborted signal does not hang it", async () => {
       const { tool } = makeEntry();
-      const controller = new AbortController();
-      controller.abort();
-      expect(await answer(tool, {}, controller.signal)).toBeTypeOf("string");
+      for (const input of hostileInputs(tool))
+        expect(await answer(tool, input, 0)).toBeTypeOf("string");
     });
   });
 };

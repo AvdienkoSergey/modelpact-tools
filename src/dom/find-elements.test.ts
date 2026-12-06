@@ -46,12 +46,12 @@ test("attributes worth telling apart are reported, flags as bare words", async (
   expect(said).toContain("disabled");
 });
 
-test("a match with no stable selector is still listed", async () => {
+test("a match with no stable selector is given a handle instead", async () => {
   const root = page("<ul><li>One</li><li>Two</li></ul>");
   const said = await run(makeFindElementsTool({ root }), { selector: "li" });
 
-  expect(said).toContain('1. li "One"');
-  expect(said).not.toContain("[");
+  expect(said).toContain('1. li "One" [@1]');
+  expect(said).toContain('2. li "Two" [@2]');
 });
 
 test("the limit is honoured and the total is still reported", async () => {

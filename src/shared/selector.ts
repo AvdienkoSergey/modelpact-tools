@@ -6,8 +6,8 @@
  * that most selectors are not stable: a full `nth-child` path survives a
  * re-render as valid and resolves to a *different* element, which is worse
  * than failing. So this answers `null` rather than build one — the long paths
- * are exactly the unstable ones, and a caller that omits the selector loses
- * little and saves window.
+ * are exactly the unstable ones — and the caller hands out a handle instead
+ * ([handles.ts](./handles.ts)), which fails loudly where a path would drift.
  */
 
 /** Test hooks first: they are put there to be selected on. */

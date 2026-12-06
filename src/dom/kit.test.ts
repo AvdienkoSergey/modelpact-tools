@@ -17,12 +17,12 @@ document.body.innerHTML = `
 
 describeKitContract("the read kit", () => makeReadKit({ root: document }));
 
-test("the preset names exactly what the kit holds", () => {
+test("the kit holds the inspect preset, and waitFor beside it", () => {
   const kit = makeReadKit({ root: document });
   const tools = selectTools([kit], { only: INSPECT });
 
   expect(tools.map((tool) => tool.name)).toEqual([...INSPECT]);
-  expect(tools).toHaveLength(kit.tools.length);
+  expect(kit.tools.map((tool) => tool.name)).toEqual([...INSPECT, "waitFor"]);
 });
 
 test("the whole kit leaves most of Gemini Nano's window to think with", () => {

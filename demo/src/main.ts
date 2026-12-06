@@ -102,6 +102,7 @@ const SUGGESTED: Readonly<Record<string, string>> = {
   pageOutline: "{}",
   findElements: '{ "selector": "button" }',
   readTable: '{ "selector": "#basket" }',
+  waitFor: '{ "text": "Total", "timeoutMs": 2000 }',
 };
 
 const drawBench = (): void => {

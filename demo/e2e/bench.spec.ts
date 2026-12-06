@@ -36,7 +36,7 @@ test("pageOutline carries the page's own facts and a selector per heading", asyn
   expect(said).toContain('    h3 Card details  [[data-testid="card-fields"]]');
 });
 
-test("findElements gives every match something to select it by, or nothing", async ({
+test("findElements gives every match something to select it by", async ({
   page,
 }) => {
   const said = await bench(page, "findElements", '{ "selector": "button" }');
@@ -46,9 +46,47 @@ test("findElements gives every match something to select it by, or nothing", asy
   expect(said).toContain('2. button "Cancel order" [button[name="cancel"]]');
   expect(said).toContain("disabled");
   // React's `useId` emits `:r7:`, which is not a selector and would not survive
-  // the next mount either, so the third match is listed without one.
-  expect(said).toContain('3. button "Save for later"');
+  // the next mount either, so the third match is given a handle instead.
+  expect(said).toContain('3. button "Save for later" [@1]');
   expect(said).not.toContain(":r7:");
+});
+
+test("a handle still reads its element after the framework mounts it again", async ({
+  page,
+}) => {
+  await bench(page, "findElements", '{ "selector": "button" }');
+  // What a re-render does: the old node goes, a new one with a new generated id
+  // takes its place.
+  await page.evaluate(() => {
+    const old = document.getElementById(":r7:");
+    const fresh = document.createElement("button");
+    fresh.id = ":r9:";
+    fresh.textContent = "Save for later";
+    old?.replaceWith(fresh);
+  });
+
+  expect(await bench(page, "pageText", '{ "selector": "@1" }')).toBe(
+    "Save for later",
+  );
+});
+
+test("waitFor sees what a person sees, in a browser that lays the page out", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const note = document.createElement("p");
+    note.id = "late";
+    note.textContent = "Payment accepted";
+    note.style.display = "none";
+    document.querySelector("main.page")?.append(note);
+    setTimeout(() => (note.style.display = "block"), 150);
+  });
+
+  expect(
+    await bench(page, "waitFor", '{ "selector": "#late", "timeoutMs": 3000 }'),
+  ).toMatch(
+    /^"#late" is visible after \d+ ms: p "Payment accepted" \[#late\]$/,
+  );
 });
 
 test("readTable keeps the columns page text would run together", async ({

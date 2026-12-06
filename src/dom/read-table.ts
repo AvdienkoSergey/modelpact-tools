@@ -7,18 +7,24 @@
  * and a model guessing one.
  */
 import { readEntry, type ToolEntry } from "../kit.js";
+import type { Handles } from "../shared/handles.js";
 import {
   cutToFit,
   NO_PAGE,
   noMatch,
-  notASelector,
   notAString,
   shorten,
   tidyWhitespace,
 } from "../shared/prose.js";
 import { resolveRoot } from "../shared/root.js";
 import { argumentsSchema } from "../shared/schema.js";
-import { charBudget, itemBudget, type DomKitConfig } from "./config.js";
+import { findTarget } from "../shared/target.js";
+import {
+  charBudget,
+  itemBudget,
+  withHandles,
+  type DomKitConfig,
+} from "./config.js";
 
 const MAX_CELL_CHARS = 40;
 const SEPARATOR = " | ";
@@ -26,7 +32,7 @@ const SEPARATOR = " | ";
 const ARGUMENTS = argumentsSchema({
   type: "object",
   properties: {
-    selector: { type: "string", description: "A CSS selector for the table." },
+    selector: { type: "string", description: "A CSS selector or @handle." },
     maxRows: { type: "integer", description: "How many rows to read." },
   },
   required: ["selector"],
@@ -54,14 +60,12 @@ export const formatRows = (table: TableRows, maxChars: number): string => {
 const findTable = (
   root: Document | Element,
   selector: string,
+  handles: Handles,
 ): Element | string => {
-  let matched: Element | null;
-  try {
-    matched = root.querySelector(selector);
-  } catch {
-    return notASelector(selector);
-  }
-  if (matched === null) return noMatch(selector);
+  const matched = findTarget(root, selector, handles);
+  if (typeof matched === "string") return matched;
+  // `findTarget` hands back the root for an empty selector; ruled out above.
+  if (!("tagName" in matched)) return noMatch(selector);
   if (matched.tagName === "TABLE") return matched;
   return (
     matched.querySelector("table") ??
@@ -92,8 +96,9 @@ const resolveMaxRows = (maxRows: unknown, ceiling: number): number | string => {
   return Math.min(Math.floor(maxRows), ceiling);
 };
 
-export const makeReadTableTool = (config: DomKitConfig = {}): ToolEntry =>
-  readEntry({
+export const makeReadTableTool = (options: DomKitConfig = {}): ToolEntry => {
+  const config = withHandles(options);
+  return readEntry({
     name: "readTable",
     description:
       "Read a table as rows of cells, header row first. Page text runs a table together; this does not.",
@@ -106,7 +111,7 @@ export const makeReadTableTool = (config: DomKitConfig = {}): ToolEntry =>
       if (typeof selector !== "string") return notAString("selector");
       if (selector.trim() === "") return "selector must not be empty";
 
-      const table = findTable(root, selector);
+      const table = findTable(root, selector, config.handles);
       if (typeof table === "string") return table;
 
       const maxRows = resolveMaxRows(input.maxRows, itemBudget(config));
@@ -115,3 +120,4 @@ export const makeReadTableTool = (config: DomKitConfig = {}): ToolEntry =>
       return formatRows(readRows(table, maxRows), charBudget(config));
     },
   });
+};
