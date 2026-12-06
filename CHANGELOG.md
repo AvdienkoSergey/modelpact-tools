@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.1.0...v1.2.0) (2026-12-06)
+
+
+### Features
+
+* handles that survive a re-render, and waitFor ([f13398d](https://github.com/AvdienkoSergey/modelpact-tools/commit/f13398d225840e6a3381c46c0331c37ce373562b))
+* handles that survive a re-render, and waitFor ([e2ff32f](https://github.com/AvdienkoSergey/modelpact-tools/commit/e2ff32f209b897e4741d98897aeaa21372a996da))
+
+
+### Build System
+
+* **deps:** bump the dev-dependencies group across 1 directory with 10 updates ([#12](https://github.com/AvdienkoSergey/modelpact-tools/issues/12)) ([3dc0704](https://github.com/AvdienkoSergey/modelpact-tools/commit/3dc0704e72e6ca0c57b30a5b31a0800332147732))
+
+
+### CI
+
+* **deps:** bump actions/upload-artifact from 4 to 7 in the actions group ([#5](https://github.com/AvdienkoSergey/modelpact-tools/issues/5)) ([f04caa4](https://github.com/AvdienkoSergey/modelpact-tools/commit/f04caa4dbeedc3a5c70124da988167d3ab05d77a))
+
 ## [1.1.0](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.0.0...v1.1.0) (2026-09-05)
 
 
