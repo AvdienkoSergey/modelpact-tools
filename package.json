@@ -10,7 +10,8 @@
     "function-calling",
     "tool-use",
     "on-device",
-    "browser"
+    "browser",
+    "filesystem"
   ],
   "license": "MIT",
   "author": "Sergey Avdienko",
@@ -31,6 +32,10 @@
     "./dom": {
       "types": "./dist/dom/index.d.ts",
       "import": "./dist/dom/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "import": "./dist/files/index.js"
     },
     "./testing": {
       "types": "./dist/testing/index.d.ts",

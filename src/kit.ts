@@ -14,7 +14,10 @@
  */
 import type { Tool } from "modelpact";
 
-/** Whether the tool changes the page. The kit boundary, and the guard's. */
+/**
+ * Whether the tool changes anything: the page, or files. The kit boundary,
+ * and the guard's.
+ */
 export type ToolEffect = "read" | "write";
 
 export interface ToolEntry {
