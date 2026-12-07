@@ -59,6 +59,7 @@ it.
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | `modelpact-tools`         | kits, presets, `selectTools`, the budget, shared helpers — names no global, runs in node |
 | `modelpact-tools/dom`     | the tools that read a page, and `makeReadKit`                                            |
+| `modelpact-tools/files`   | list, read, search and write files inside one folder — node only                         |
 | `modelpact-tools/testing` | `describeToolContract`, `describeKitContract`                                            |
 
 ## The tools
@@ -75,6 +76,35 @@ it.
 few hundred tokens, then address one thing by name. `waitFor` is not in
 `INSPECT`, which is the page as it stands; add it by name when the page moves
 under the model — `selectTools([kit], { only: [...INSPECT, "waitFor"] })`.
+
+## Files
+
+`modelpact-tools/files` is a group of its own because it imports `node:fs`: an
+app on a page never loads it, and nothing in the main entry or `dom` reaches
+into it (`src/entries.test.ts` checks the imports).
+
+```ts
+import { makeFilesKits } from "modelpact-tools/files";
+
+const files = makeFilesKits({
+  root: "./projects/blink",
+  confirm: ({ path, mode, chars }) => ask(`${mode} ${path} (${chars} chars)?`),
+});
+const tools = selectTools([files.read, files.write]);
+```
+
+| Tool          | What it does                                                           |
+| ------------- | ---------------------------------------------------------------------- |
+| `listFiles`   | every file under the root or one folder in it                          |
+| `readFile`    | a text file; a long one is cut and says which `fromLine` reads on      |
+| `searchFiles` | lines containing some text, as `file:line: text`                       |
+| `writeFile`   | writes or appends, making folders; asks `confirm` first when given one |
+
+Every path is confined to `root`: `..`, absolute paths and a symbolic link out
+of the folder are all refused with a sentence. Dot folders and `node_modules`
+are never listed or searched (`skip` changes the second); binary files and files
+over `maxFileBytes` are not read. The read kit cannot change a byte, so an app
+that only lets a model look takes `files.read` alone.
 
 ## Handles
 
@@ -141,8 +171,9 @@ describeToolContract("myTool", () => readEntry(makeMyTool()));
 
 It asserts that the argument shape survives `jsonSchema` and closes itself to
 extra properties, that every argument is described, that the name is a short
-camelCase identifier, that a tool changing the page says so in both its name
-and its description, that it costs at most 100 estimated tokens, that no
+camelCase identifier, that a tool changing something says so in both its name
+(`fill`, `click`, `submit`, `set`, `write`) and its description (`Changes the
+page:`, `Changes files:`), that it costs at most 100 estimated tokens, that no
 argument — a wrong type, a null, `__proto__`, ten thousand characters — makes
 it throw rather than answer, and that it stops soon after its abort signal
 fires. Every fuzzed call is aborted after 200 ms, so a tool that waits keeps the

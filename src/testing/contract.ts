@@ -43,9 +43,17 @@ const ABORT_GRACE_MS = 500;
 const MAX_NAME_CHARS = 24;
 const MAX_DESCRIPTION_CHARS = 200;
 
-/** Closed on purpose: a model reading the name must know what it is holding. */
-const WRITE_VERBS = ["fill", "click", "submit", "set"];
-const WRITE_MARKER = "Changes the page:";
+/**
+ * Closed on purpose: a model reading the name must know what it is holding.
+ * The page's verbs, then the file system's.
+ */
+const WRITE_VERBS = ["fill", "click", "submit", "set", "write"];
+
+/**
+ * `Changes the page:`, `Changes files:` — what changes, named, first thing in
+ * the description, where a model choosing a tool reads first.
+ */
+const WRITE_MARKER = /^Changes [a-z ]{1,24}:/;
 
 const BAD_VALUES: readonly unknown[] = [
   null,
@@ -168,7 +176,7 @@ export const describeToolContract = (
       expect(tool.name.length).toBeLessThanOrEqual(MAX_NAME_CHARS);
     });
 
-    test("the name says whether it changes the page", () => {
+    test("the name says whether it changes anything", () => {
       const entry = makeEntry();
       const verb = /^[a-z]+/.exec(entry.tool.name)?.[0] ?? "";
       if (entry.effect === "write") expect(WRITE_VERBS).toContain(verb);
@@ -180,9 +188,7 @@ export const describeToolContract = (
       const { description } = entry.tool;
       expect(description.length).toBeGreaterThan(0);
       expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_CHARS);
-      expect(description.startsWith(WRITE_MARKER)).toBe(
-        entry.effect === "write",
-      );
+      expect(WRITE_MARKER.test(description)).toBe(entry.effect === "write");
     });
 
     test(`it costs at most ${MAX_TOOL_TOKENS} tokens of window`, () => {
