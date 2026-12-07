@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.2.0...v1.3.0) (2026-12-07)
+
+
+### Features
+
+* **files:** list, read, search and write files inside one folder ([4105683](https://github.com/AvdienkoSergey/modelpact-tools/commit/410568316a57ed45854528861b02f52eeb2f0951))
+* **files:** list, read, search and write files inside one folder ([0c7d898](https://github.com/AvdienkoSergey/modelpact-tools/commit/0c7d898e6803198d2e9124c2eb15ba6d23418867))
+
 ## [1.2.0](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.1.0...v1.2.0) (2026-12-06)
 
 
