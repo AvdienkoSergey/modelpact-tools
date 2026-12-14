@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.3.0...v1.3.1) (2026-12-14)
+
+
+### Build System
+
+* **deps:** bump the dev-dependencies group with 7 updates ([848fde9](https://github.com/AvdienkoSergey/modelpact-tools/commit/848fde99882e43dfeef53f5e0442d0f83d9751da))
+* **deps:** bump the dev-dependencies group with 7 updates ([e18fed1](https://github.com/AvdienkoSergey/modelpact-tools/commit/e18fed1e658a6aa6752c6155b2c13c58b2b23078))
+
 ## [1.3.0](https://github.com/AvdienkoSergey/modelpact-tools/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 
